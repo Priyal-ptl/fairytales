@@ -36,7 +36,7 @@ Each story gets a count per motif, and a binary flag: the motif is either in the
 
 **Conditional probability.** For every pair of motifs I computed P(A | B), the chance A is present given that B is present. This is the same calculation as a two-way contingency table, just read as a narrative question: if a story is set in a forest, how often are there animals?
 
-**Story fingerprints.** Counts describe the corpus. They hide the shape of a single tale. Each story is also drawn as a radar chart, one axis per motif, so a animal-and-forest tale and a royalty-and-family tale do not look the same. The mean of those profiles is a "typical" Grimm tale. No real story matches it. It is a centre of mass, not a plot.
+**Story fingerprints.** Counts describe the corpus. They hide the shape of a single tale. Each story is also drawn as a radar chart, one axis per motif, so an animal-and-forest tale and a royalty-and-family tale do not look the same. The mean of those profiles is a "typical" Grimm tale. No real story matches it. It is a centre of mass, not a plot.
 
 **Propp functions.** Motifs still do not say what happens in what order. I used a reduced set of Propp's functions and detected them with keywords:
 
@@ -46,7 +46,7 @@ The detector walks the text and records the order those keywords appear. That se
 
 **Transitions.** From those sequences I built a matrix of P(next | current): the probability that function B follows function A inside a tale. Read as a graph (NetworkX), nodes are functions and the thicker edges are the transitions the corpus actually prefers. That graph is a small narrative grammar.
 
-**A generator.** The last step samples a path through the transition matrix and, for each function, pulls a real Grimm sentence that the keyword detector had filed under that function. It is not a language model. It is a Markov chain over stori events, with the sentences borrowed from the tales that contained them.
+**A generator.** The last step samples a path through the transition matrix and, for each function, pulls a real Grimm sentence that the keyword detector had filed under that function. It is not a language model. It is a Markov chain over story events, with the sentences borrowed from the tales that contained them.
 
 ## What came out
 
@@ -97,7 +97,7 @@ Nothing here is a classifier and nothing is held out as a test set. It is a desc
 
 ## Running it
 
-The notebook is ordered the way the analysis was built: load, clean, motifs, probabilities, conditional pairs, radar charts, Propp sequences, the transition matrix, the network0 the generator.
+The notebook is ordered the way the analysis was built: load, clean, motifs, probabilities, conditional pairs, radar charts, Propp sequences, the transition matrix, the network, the generator.
 
 ```bash
 pip install pandas numpy matplotlib nltk networkx
