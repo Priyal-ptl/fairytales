@@ -1,108 +1,182 @@
 # The Hidden Mathematics of Storytelling
 
-A data analysis of the Grimm fairy tales. I wanted to know whether the recurring shapes people talk about in folklore — royalty, magic, a journey, a return — actually show up in the text, and whether one event makes another more likely.
+I've always been interested in folklore and mythology. Many stories, even from very different cultures, seem to follow similar patterns in how they unfold.
 
-The working analysis is in [grimms-fairytales.ipynb](grimms-fairytales.ipynb). The corpus is [grimms_fairytales.csv](grimms_fairytales.csv), 63 tales with a title and the full text (source: Kaggle).
+One explanation for this comes from the folklorist Vladimir Propp, who proposed that fairy tales are built from recurring narrative functions such as a villain appearing, a hero leaving home, receiving help, facing trials, and eventually returning or being rewarded.
 
-## The idea
+This made me wonder whether storytelling might have an underlying structure that can be explored computationally.
 
-Folklorist Vladimir Propp argued that fairy tales are not just similar in mood. They are built from a shared set of narrative functions: someone leaves, a warning is broken, a villain appears, the hero departs, help arrives, there is a struggle, a victory, a return, sometimes a wedding. The themes change. The order of events is what repeats.
+I decided to analyse the Grimm Brothers’ fairy tales as a dataset, looking for patterns in the motifs and narrative events that appear across stories.
 
-That is a strong claim, and it is testable if you are willing to be crude about it. I treated the Grimm corpus as a dataset and asked two questions.
+**Notebook:** [grimms-fairytales.ipynb](grimms-fairytales.ipynb)
+**Dataset:** [grimms_fairytales.csv](grimms_fairytales.csv) (source: Kaggle)
 
-1. Which motifs are actually common, both as raw mentions and as a presence/absence across stories?
-2. Once an event has happened, what tends to happen next?
+## Preparing the Dataset
 
-The second question is the one Propp is really about. Motifs say what a story contains. Functions say how it moves.
+Before doing any analysis, I first explored the dataset and did some basic preprocessing.
 
-## What I measured
+The dataset contains the title and full text of each story. I started by checking the structure of the dataset and removing an unnecessary index column that came with the CSV file.
 
-**Cleaning.** Lowercase, strip punctuation, split into tokens. Stopwords come out for the word-frequency pass (NLTK's English list) so "the" and "and" do not dominate. Motif matching runs on the tokens themselves, as exact word matches, so "king" and "king," collapse into the same token and "king" does not get counted inside another word.
+I also calculated the text length of each story, mainly to get a rough sense of the size of the dataset.
 
-**Motifs.** Related words are grouped into eight motifs:
+## Cleaning the Text
 
-| Motif | Words |
-|---|---|
-| royalty | king, queen, prince, princess, kingdom |
-| magic | magic, spell, enchanted, fairy, witch |
-| forest | forest, woods |
-| animals | wolf, horse, bird, dog, cat |
-| family | mother, father, daughter, son, brother, sister |
-| journey | road, journey, travel, wander, path |
-| death | dead, death, kill, killed |
-| gold | gold, treasure, silver |
+Before analysing the language in the stories, the text needed some cleaning.
 
-Each story gets a count per motif, and a binary flag: the motif is either in the story or it is not. That binary flag is a Bernoulli trial. Across 63 stories, the proportion of tales where a motif appears is the p of that distribution.
+Right now words like:
 
-**Conditional probability.** For every pair of motifs I computed P(A | B), the chance A is present given that B is present. This is the same calculation as a two-way contingency table, just read as a narrative question: if a story is set in a forest, how often are there animals?
+King
 
-**Story fingerprints.** Counts describe the corpus. They hide the shape of a single tale. Each story is also drawn as a radar chart, one axis per motif, so an animal-and-forest tale and a royalty-and-family tale do not look the same. The mean of those profiles is a "typical" Grimm tale. No real story matches it. It is a centre of mass, not a plot.
+king
 
-**Propp functions.** Motifs still do not say what happens in what order. I used a reduced set of Propp's functions and detected them with keywords:
+king,
 
-absentation, interdiction, violation, villainy, mediation, departure, receipt of a magical agent, guidance, struggle, victory, return, wedding.
+would all be treated as different words, even though they refer to the same thing.
 
-The detector walks the text and records the order those keywords appear. That sequence is the story's structural trace.
+To avoid this, I did two preprocessing steps:
 
-**Transitions.** From those sequences I built a matrix of P(next | current): the probability that function B follows function A inside a tale. Read as a graph (NetworkX), nodes are functions and the thicker edges are the transitions the corpus actually prefers. That graph is a small narrative grammar.
+- converting all text to lowercase
 
-**A generator.** The last step samples a path through the transition matrix and, for each function, pulls a real Grimm sentence that the keyword detector had filed under that function. It is not a language model. It is a Markov chain over story events, with the sentences borrowed from the tales that contained them.
+- removing punctuation and special characters
 
-## What came out
+I also removed stopwords (common filler words such as the, and, is) using the NLTK stopword list so the analysis focuses more on meaningful words.
 
-Mention counts, summed across all tokens in all 63 tales:
+## Trial 1: Detecting Narrative Motifs
 
-| Motif | Mentions | Stories containing it |
-|---|---:|---:|
-| family | 574 | 45 (71%) |
-| royalty | 546 | 29 (46%) |
-| animals | 366 | 40 (63%) |
-| death | 144 | 41 (65%) |
-| gold | 118 | 34 (54%) |
-| forest | 89 | 21 (33%) |
-| magic | 73 | 19 (30%) |
-| journey | 65 | 26 (41%) |
+Looking only at individual words is not very useful for understanding storytelling structure. Instead, I grouped related words into broader narrative motifs.
 
-The two columns disagree, which is the useful part. Royalty is talked about a lot, but only inside about half the tales. Death is mentioned far less often, and still shows up in about two thirds of them. Family is both frequent and widespread. Magic, which is what people expect from a fairy tale, is the rarest motif in this keyword set.
+For example:
 
-A few conditional probabilities, from the binary flags:
+king, queen, prince, princess → royalty
 
-- P(family | royalty) = 97%. A tale with a king or a princess almost always has a family relationship in it as well.
-- P(animals | forest) = 86%. Forest tales really do come with animals.
-- P(gold | royalty) = 72%. Treasure sits next to royalty more often than not.
-- P(family | forest) = 90%. The domestic plot is not confined to the palace.
+witch, spell, enchanted → magic
 
-On the structural side, the keyword detector is uneven, and that matters. Guidance (62) and absentation (60) fire constantly. Violation never matched. Interdiction matched 3 times. Struggle matched 8. So the transition matrix is a picture of the functions the keywords could see, not of all 31 of Propp's functions.
+wolf, horse, bird → animals
 
-Where the detector did fire, the chain is readable:
+This allows the stories to be analysed in terms of recurring narrative elements, rather than just vocabulary.
 
-- After an absentation, the next detected function is villainy about 40% of the time, or mediation about 38%.
-- Villainy is followed by mediation about 85% of the time. Someone hears about the problem.
-- Mediation is followed by departure about 63% of the time.
-- Departure is followed by guidance about 80% of the time.
+For each story I counted how many times words related to each motif appear.
 
-That is the shape the corpus prefers: someone is gone, a threat is named, the news travels, the hero leaves, help shows up. It is a thin slice of Propp, and it is the slice the keywords could actually catch.
+This gave a rough measure of how strongly each motif appears within the story.
 
-The generator makes the limit obvious. The event order can follow that chain, and the sentences are still stolen from unrelated tales, so the plot falls apart within a few lines. The sample in the notebook starts as a journey, picks up something like magical assistance, and slides into conflict. It sounds like a fairy tale that has been badly remembered. That is about the right level of success for a transition model with no notion of characters.
+## Trial 2: Motif Probabilities
 
-## How solid is this
+Once the motifs were detected, I looked at how often each motif appears across the dataset.
 
-The analysis is only as good as the keyword lists. "Son" does not know whether it means a child or a sound. "Bird" counts the same in a farmyard tale and in a transformation. Propp's functions are not keywords. A wedding can happen without the word "wedding", and a violation in these tales is often just someone doing the forbidden thing with no verb like "disobeyed". The empty violation row is a detector failure, not evidence that Grimm characters obey the rules.
+The chart below shows the distribution of narrative motifs in the Grimm fairy tales.
 
-Counts and presence answer different questions, and mixing them up would flatten royalty. I kept both.
+Motifs such as family relationships and royalty appear very frequently, which suggests that many of the stories revolve around domestic conflict, inheritance, and social hierarchies.
 
-The transition probabilities on the rare functions are unstable. Receipt of a magical agent only appears 9 times, so a probability of 1.0 out of that row is a handful of stories, not a law.
+Each motif can be treated as a Bernoulli random variable, either it appears in a story or it does not. The bar chart above shows the probability of each motif appearing, equivalent to the p parameter in a Bernoulli distribution.
 
-Nothing here is a classifier and nothing is held out as a test set. It is a descriptive model of one corpus: 63 English Grimm texts, one translation, one set of hand-built lists. A different translation, or Andersen, or a non-European tale tradition, would move the numbers.
+## Trial 3: Conditional Probability Between Motifs
 
-## Running it
+I applied the same idea to narrative elements in fairy tales.
 
-The notebook is ordered the way the analysis was built: load, clean, motifs, probabilities, conditional pairs, radar charts, Propp sequences, the transition matrix, the network, the generator.
+For example:
 
-```bash
-pip install pandas numpy matplotlib nltk networkx
-python -c "import nltk; nltk.download('stopwords')"
-jupyter notebook grimms-fairytales.ipynb
-```
+What is the probability that gold appears given that a story contains royalty?
 
-`grimms_fairytales.csv` needs to sit next to the notebook. The first columns are an index, `Title`, and `Text`.
+What is the probability that animals appear given that a story takes place in a forest?
+
+This can be written mathematically as:
+
+P(A | B)
+
+Instead of selecting just a few examples, I computed the conditional probability for every pair of motifs.
+
+Some relationships were quite intuitive:
+
+forests often imply animals
+
+royalty frequently appears alongside treasure or gold
+
+## Trial 4: Narrative Fingerprints of Stories
+
+While motif counts show how frequently elements appear across the dataset, they don't show the structure of individual stories.
+
+To visualize this, I represented each story as a radar chart, where each axis corresponds to a motif.
+
+This produces a kind of narrative fingerprint for each story.
+
+Some stories have strong animal and forest themes, while others are dominated by royalty or family dynamics.
+
+### The Average Grimm Fairy Tale
+
+Out of curiosity, I also computed the average motif profile across all stories.
+
+This produces a kind of "typical Grimm fairy tale".
+
+Of course no individual story perfectly matches this shape, but it gives a sense of the overall narrative world of the dataset.
+
+## Trial 5: Detecting Narrative Functions (Propp)
+
+Motifs describe what appears in stories, but they don’t fully capture how stories unfold.
+
+To explore narrative structure further, I looked at "Propp’s narrative functions".
+
+Propp identified 31 recurring narrative events that appear across fairy tales, such as villainy, departure, struggle, victory and return. These events describe the structural progression of a story rather than just its themes.
+
+Detecting all of these functions automatically from raw text is quite difficult, so I created a simplified version using keywords commonly found in the Grimm stories.
+
+Using these keywords, I attempted to detect which narrative functions appear within each story and in what order.
+
+## Trial 6: Narrative Transition Probabilities
+
+Once the narrative functions were detected, I wanted to see whether certain events tend to follow others.
+
+If fairy tales follow recurring structural patterns, some narrative events should increase the likelihood of other events occurring afterwards.
+
+To explore this, I computed a **transition matrix** that measures the probability that one narrative function follows another within the stories.
+
+The transition matrix is built using conditional probabilities of the form:
+
+P(B | A)
+
+which represents the probability that event **B** occurs given that event **A** occurred previously.
+
+This allowed me to model the stories as a kind of **probabilistic narrative structure**, where certain events naturally lead into others.
+
+This suggests that fairy tales follow a kind of probabilistic narrative structure, where certain events tend to lead to others.
+
+## Trial 7: Narrative Grammar as a Network
+
+Reading the transition matrix directly was quite difficult, so I tried visualising it as a network graph using the NetworkX library.
+
+In this graph:
+
+nodes represent narrative functions
+
+arrows represent transitions between events
+
+thicker edges indicate stronger probabilities
+
+This made it easier to see how stories tend to move between events.
+
+## Trial 8: Generating Story Sequences
+
+Finally, I used the transition probabilities to generate new story structures.
+
+The generator begins with a starting event and samples the next event using the probabilities observed in the Grimm dataset.
+
+For each narrative function it selects a sentence from the corresponding pool of Grimm story sentences.
+
+At first glance the output might feel a bit like a random story generator, but technically it isn’t completely random. The sequence of events is guided by the transition probabilities learned from the Grimm stories, meaning each step in the narrative is influenced by the statistical structure of the dataset. So while the results can be a little chaotic, they are still loosely grounded in the underlying narrative patterns of the original tales.
+
+The result is a probabilistic remix of the original stories. The story sounds a little insane, but still strangely fairy-tale-like.
+
+Part of the reason it feels chaotic is because the sentences come from completely different Grimm stories, so the narrative continuity breaks quite quickly. However, the underlying structure still loosely follows some of the patterns discovered earlier in the analysis. The sequence begins with a journey, moves into magical assistance, and eventually leads into conflict, which mirrors some of the transitions that appeared frequently in the transition matrix.
+
+So while the story might feel like a random generator at first glance, the sequence of narrative events is actually guided by the probabilistic relationships between story functions learned from the dataset.
+
+I had a little too much fun with this part to be honest.
+
+## Reflection
+
+This project started with a simple curiosity about whether fairy tales might follow hidden structural patterns, but while working with the dataset it quickly became clear that the possibilities for analysis are almost endless. Storytelling has been studied for centuries, and there are already many theories about narrative structure, from Vladimir Propp’s functions to Joseph Campbell’s Hero’s Journey, and even Kurt Vonnegut’s famously rejected thesis on story shapes...none of which I used directly, but all of which point to how long people have sensed there is structure here worth finding.
+
+Exploring the Grimm fairy tales through data made me realise how many different directions this kind of analysis could take. There are countless narrative patterns, themes and structures that could be uncovered depending on the approach.
+
+It was also a really satisfying experience working through the dataset and building the analysis step by step on my own. Even though the models here are quite simplified, they show how storytelling structures can be explored computationally.
+
+If I continue this project further, I would definitely like to turn it into a data visualisation project, possibly combined with a story archetype generator that allows different narrative structures to be explored interactively.
